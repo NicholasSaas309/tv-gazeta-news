@@ -63,12 +63,16 @@ async function viaApi(videoId: string, key: string): Promise<LiveStatus> {
 async function viaPage(videoId: string): Promise<LiveStatus> {
   const { signal, done } = withTimeout();
   try {
-    const url = `https://www.youtube.com/watch?v=${videoId}&hl=en&gl=US`;
+    // bpctr/has_verified + cookie de consentimento ajudam a receber a página
+    // real mesmo a partir de servidores (evita a tela de consentimento/bot).
+    const url = `https://www.youtube.com/watch?v=${videoId}&hl=en&gl=US&bpctr=9999999999&has_verified=1`;
     const res = await fetch(url, {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36",
         "Accept-Language": "en-US,en;q=0.9",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        Cookie: "CONSENT=YES+; SOCS=CAI; PREF=hl=en&tz=UTC",
       },
       signal,
       next: { revalidate: REVALIDATE_SECONDS },
