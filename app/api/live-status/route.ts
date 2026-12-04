@@ -33,6 +33,7 @@ export async function GET() {
       isLive: status.isLive,
       title: status.title ?? null,
       viewers: status.isLive ? status.viewers : null,
+      embeddable: status.embeddable,
     },
     { headers: { "Cache-Control": "public, max-age=0, s-maxage=20" } },
   );

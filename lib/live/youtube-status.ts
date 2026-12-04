@@ -11,11 +11,13 @@ export type LiveStatus = {
   viewers: number | null;
   /** Visualizações totais do vídeo (quando disponível). */
   totalViews: number | null;
+  /** O vídeo permite incorporação (embed). false = "Permitir incorporação" desligado no YouTube. */
+  embeddable: boolean;
 };
 
 const REVALIDATE_SECONDS = 30;
 const TIMEOUT_MS = 6000;
-const OFFLINE: LiveStatus = { available: false, isLive: false, viewers: null, totalViews: null };
+const OFFLINE: LiveStatus = { available: false, isLive: false, viewers: null, totalViews: null, embeddable: true };
 
 function toNum(v: unknown): number | null {
   if (v === null || v === undefined || v === "") return null;
@@ -35,7 +37,7 @@ async function viaApi(videoId: string, key: string): Promise<LiveStatus> {
   try {
     const url =
       "https://www.googleapis.com/youtube/v3/videos" +
-      `?part=snippet,liveStreamingDetails,statistics&id=${encodeURIComponent(videoId)}&key=${encodeURIComponent(key)}`;
+      `?part=snippet,liveStreamingDetails,statistics,status&id=${encodeURIComponent(videoId)}&key=${encodeURIComponent(key)}`;
     const res = await fetch(url, { signal, next: { revalidate: REVALIDATE_SECONDS } });
     if (!res.ok) return OFFLINE;
     const data = await res.json();
@@ -48,6 +50,7 @@ async function viaApi(videoId: string, key: string): Promise<LiveStatus> {
       title: item.snippet?.title,
       viewers: isLive ? toNum(item.liveStreamingDetails?.concurrentViewers) : null,
       totalViews: toNum(item.statistics?.viewCount),
+      embeddable: item.status?.embeddable !== false,
     };
   } catch {
     return OFFLINE;
@@ -80,6 +83,7 @@ async function viaPage(videoId: string): Promise<LiveStatus> {
     // `viewCount` = visualizações totais do vídeo.
     const concurrent = html.match(/"originalViewCount":"(\d+)"/);
     const viewMatch = html.match(/"viewCount":"(\d+)"/);
+    const embedMatch = html.match(/"playableInEmbed":(true|false)/);
 
     return {
       available: true,
@@ -87,6 +91,7 @@ async function viaPage(videoId: string): Promise<LiveStatus> {
       title: titleMatch ? titleMatch[1] : undefined,
       viewers: isLive && concurrent ? Number(concurrent[1]) : null,
       totalViews: viewMatch ? Number(viewMatch[1]) : null,
+      embeddable: embedMatch ? embedMatch[1] === "true" : true,
     };
   } catch {
     return OFFLINE;
